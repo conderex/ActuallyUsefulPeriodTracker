@@ -3,7 +3,15 @@
 // network so auth/session state stays correct. The Supabase SDK script is
 // the one cross-origin exception: it's part of the shell (the app can't even
 // start without it), so it's precached and served cache-first like the rest.
-const CACHE_NAME = 'cycle-tracker-shell-v1';
+// Bump this whenever a shell file (index.html, js/*, sw.js itself, icons)
+// changes in a way that older cached copies would break the app. The
+// activate handler deletes every cache whose name isn't the current one,
+// so bumping this effectively forces a shell re-download on next visit.
+//
+// v2: post-per-user-migration client expects the new cycle_settings
+//     shape (no id column, user_id-keyed). v1 cached the old app.js that
+//     still queried ?id=eq.1 and got 400s from Supabase.
+const CACHE_NAME = 'cycle-tracker-shell-v2';
 const SUPABASE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SHELL_FILES = [
   './',
