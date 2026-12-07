@@ -11,7 +11,10 @@
 // v2: post-per-user-migration client expects the new cycle_settings
 //     shape (no id column, user_id-keyed). v1 cached the old app.js that
 //     still queried ?id=eq.1 and got 400s from Supabase.
-const CACHE_NAME = 'cycle-tracker-shell-v2';
+// v3: compact log — completed periods collapse into one row and the log
+//     paginates. v2's app.js renders every entry as its own row and has
+//     no handler for the "Show more" button.
+const CACHE_NAME = 'cycle-tracker-shell-v3';
 const SUPABASE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SHELL_FILES = [
   './',

@@ -442,6 +442,17 @@
     white-space: nowrap; align-self: center;
   }
   .entry:hover .eedit, .entry:focus-visible .eedit { background: var(--accent); color: var(--accent-ink); }
+  .eedit-group { display: flex; gap: 0.35rem; align-self: center; }
+  .eedit-end { background: var(--surface-2); border-color: var(--line); color: var(--ink-secondary); }
+  .entry-period:hover .eedit-end, .entry-period:focus-visible .eedit-end { background: var(--surface-2); color: var(--ink-secondary); }
+  .eedit-end:hover { background: var(--accent) !important; color: var(--accent-ink) !important; border-color: var(--accent) !important; }
+  .log-more {
+    display: block; width: 100%; margin-top: 0.4rem; padding: 0.7rem;
+    background: transparent; color: var(--accent); border: 2px dashed var(--line-soft);
+    font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+  .log-more:hover { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
   .empty-state { color: var(--muted); font-size: 0.88rem; text-align: center; padding: 1.5rem 0; }
 
   /* ---- Edit sheet ---- */

@@ -527,14 +527,114 @@ function renderAverage() {
   }
 }
 
+// Collapse a chronological entries list into display items. Walk in time
+// order and pair every period_start with the first period_end that follows
+// it; the pair collapses into a single "completed period" item. A
+// period_start with no later end stays as an "open period" item on its own.
+// Notes and orphan period_ends pass through unchanged. The output is
+// returned newest-first for rendering.
+function logItems() {
+  const asc = [...state.entries].sort((a, b) => new Date(a.occurred_at) - new Date(b.occurred_at));
+  const items = [];
+  let openStart = null;
+  for (const e of asc) {
+    if (e.entry_type === 'period_start') {
+      if (openStart) items.push({ kind: 'open', start: openStart });
+      openStart = e;
+    } else if (e.entry_type === 'period_end') {
+      if (openStart) {
+        items.push({ kind: 'completed', start: openStart, end: e });
+        openStart = null;
+      } else {
+        items.push({ kind: 'single', entry: e });
+      }
+    } else {
+      items.push({ kind: 'single', entry: e });
+    }
+  }
+  if (openStart) items.push({ kind: 'open', start: openStart });
+  const sortKey = (it) =>
+    new Date((it.kind === 'completed' ? it.end : it.kind === 'open' ? it.start : it.entry).occurred_at).getTime();
+  return items.sort((a, b) => sortKey(b) - sortKey(a));
+}
+
+const LOG_DEFAULT_LIMIT = 8;
+
 function renderEntries() {
   const list = document.getElementById('entries-list');
-  const sorted = [...state.entries].sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
-  if (!sorted.length) {
+  const items = logItems();
+  if (!items.length) {
     list.innerHTML = '<div class="empty-state">No entries yet. Log a start date to begin.</div>';
     return;
   }
-  list.innerHTML = sorted.map((e) => `
+  const expanded = !!state.logExpanded;
+  const shown = expanded ? items : items.slice(0, LOG_DEFAULT_LIMIT);
+  const hidden = items.length - shown.length;
+
+  const rows = shown.map(renderLogItem).join('');
+  const toggle = (items.length > LOG_DEFAULT_LIMIT)
+    ? `<button type="button" class="log-more" id="log-more-btn">${
+        expanded ? 'Show fewer' : `Show all (${items.length})`
+      }</button>`
+    : '';
+  list.innerHTML = rows + toggle;
+
+  // Clicking a collapsed period opens the start by default; a tiny "End"
+  // chip opens the end directly so you can fix the end date without
+  // scrolling the log twice.
+  list.querySelectorAll('.entry').forEach((el) => {
+    const openId = (id) => {
+      const entry = state.entries.find((e) => e.id === id);
+      if (entry) openSheet(entry, true);
+    };
+    el.addEventListener('click', (ev) => {
+      const endChip = ev.target.closest('[data-end-id]');
+      openId(endChip ? endChip.dataset.endId : el.dataset.id);
+    });
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openId(el.dataset.id); }
+    });
+  });
+  document.getElementById('log-more-btn')?.addEventListener('click', () => {
+    state.logExpanded = !state.logExpanded;
+    renderEntries();
+  });
+}
+
+function renderLogItem(it) {
+  if (it.kind === 'completed') {
+    const days = periodDayCount(it.start.occurred_at, it.end.occurred_at);
+    return `
+      <div class="entry entry-period" data-id="${it.start.id}" role="button" tabindex="0"
+           aria-label="Edit period starting ${formatDate(it.start.occurred_at)}">
+        <div>
+          <span class="etype period_start">Period</span>
+          <div class="edate">${formatDateShort(it.start.occurred_at)} – ${formatDateShort(it.end.occurred_at)} · ${days} day${days === 1 ? '' : 's'}</div>
+          ${it.start.notes ? `<div class="enote">${escapeHTML(it.start.notes)}</div>` : ''}
+          ${it.end.notes ? `<div class="enote">${escapeHTML(it.end.notes)}</div>` : ''}
+        </div>
+        <div class="eedit-group" aria-hidden="true">
+          <span class="eedit">Edit</span>
+          <span class="eedit eedit-end" data-end-id="${it.end.id}" role="button">End</span>
+        </div>
+      </div>
+    `;
+  }
+  if (it.kind === 'open') {
+    return `
+      <div class="entry" data-id="${it.start.id}" role="button" tabindex="0"
+           aria-label="Edit period start on ${formatDate(it.start.occurred_at)}">
+        <div>
+          <span class="etype period_start">Start</span>
+          <div class="edate">${formatDate(it.start.occurred_at)}</div>
+          ${it.start.notes ? `<div class="enote">${escapeHTML(it.start.notes)}</div>` : ''}
+        </div>
+        <div class="eedit" aria-hidden="true">Edit</div>
+      </div>
+    `;
+  }
+  const e = it.entry;
+  return `
     <div class="entry" data-id="${e.id}" role="button" tabindex="0"
          aria-label="Edit ${typeLabel(e.entry_type)} on ${formatDate(e.occurred_at)}">
       <div>
@@ -544,17 +644,17 @@ function renderEntries() {
       </div>
       <div class="eedit" aria-hidden="true">Edit</div>
     </div>
-  `).join('');
-  list.querySelectorAll('.entry').forEach((el) => {
-    const edit = () => {
-      const entry = state.entries.find((e) => e.id === el.dataset.id);
-      if (entry) openSheet(entry, true);
-    };
-    el.addEventListener('click', edit);
-    el.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); edit(); }
-    });
-  });
+  `;
+}
+
+// Period length in whole calendar days, inclusive of both endpoints —
+// matches how most people count ("ran from the 3rd through the 8th = 6 days").
+function periodDayCount(startIso, endIso) {
+  const ms = new Date(endIso).setHours(0, 0, 0, 0) - new Date(startIso).setHours(0, 0, 0, 0);
+  return Math.max(1, Math.round(ms / 86400000) + 1);
+}
+function formatDateShort(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function typeLabel(t) {

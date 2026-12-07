@@ -684,6 +684,43 @@ browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', a
   await p.close();
 }
 
+// ── 38. Compact log collapses completed periods ───────────────────────
+{
+  // endedPeriod = one start + one end 5 days apart. That's 1 completed
+  // period → exactly 1 row in the log, with a date range in it, not 2.
+  const p = await open('endedPeriod');
+  const rows = await p.locator('.entry').count();
+  check('compact log: ended period renders as one row', rows === 1, `${rows} rows`);
+  const text = (await txt(p, '#entries-list')).replace(/\s+/g, ' ');
+  check('compact log: shows a date range', /–/.test(text), text);
+  check('compact log: shows the day count', /\d+ days?/.test(text), text);
+  check('compact log: label reads "Period", not "Start"',
+        /Period/.test(await txt(p, '.entry-period .etype')));
+  await p.close();
+}
+
+// ── 39. Log pagination: long histories collapse under "Show all" ───────
+{
+  // manyCycles = 5 completed periods + 1 open start = 6 log items.
+  // Below the default limit (8), so no toggle is shown.
+  const p = await open('manyCycles');
+  const rows = await p.locator('.entry').count();
+  check('log pagination: manyCycles collapses to 6 items', rows === 6, `${rows} rows`);
+  check('log pagination: no "Show all" button when under the limit',
+        (await p.locator('#log-more-btn').count()) === 0);
+  await p.close();
+}
+
+// ── 40. Clicking the End chip opens the end entry, not the start ──────
+{
+  const p = await open('endedPeriod');
+  await p.click('.entry-period [data-end-id]');
+  await p.waitForTimeout(250);
+  const typeSel = await p.locator('#f-type').inputValue();
+  check('end chip: opens the period_end entry', typeSel === 'period_end', typeSel);
+  await p.close();
+}
+
 await browser.close();
 await cleanup();
 
