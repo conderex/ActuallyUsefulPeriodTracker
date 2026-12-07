@@ -1,0 +1,22 @@
+-- ────────────────────────────────────────────────────────────────────────
+-- Migration 002: Grant supabase_auth_admin execute on handle_new_user().
+--
+-- WHY: 001_per_user.sql installed on_auth_user_created as an AFTER INSERT
+--   trigger on auth.users, with handle_new_user() marked SECURITY DEFINER
+--   and owned by postgres. That makes the function body run with
+--   postgres's privileges once invoked. But the trigger is fired by
+--   supabase_auth_admin — the role that owns the auth.users INSERT during
+--   a signup — and in current Supabase projects that role does NOT get
+--   EXECUTE on public.handle_new_user() by default.
+--
+--   The symptom was silent: signups succeeded, auth.users got the row,
+--   but the trigger body never ran, so user_profiles and cycle_settings
+--   were never seeded. The first query that hit .single() on either
+--   table returned PGRST116 ("no rows") and the UI showed the
+--   "Can't find your profile row" banner.
+--
+-- RUN: paste into the SQL editor and execute. Idempotent. Needed only
+--   once per project; new signups after this will self-provision.
+-- ────────────────────────────────────────────────────────────────────────
+
+grant execute on function public.handle_new_user() to supabase_auth_admin;
