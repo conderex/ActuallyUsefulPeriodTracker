@@ -1,0 +1,9 @@
+12/13/2026
+- Que esa opcional que si no el usuario no se acuerda en tracker el final del periodo, por que el ecomienzo de un periodo es usualmente mas definido que el final de un periodo. The option that it could estimate the possible ending so that there is a notification of like hey_username__que tal va ? we log it as 5 as usual or want to set a date or set the date, or skip, orwhatver.
+
+
+
+
+building an estimated end date toggle that would be enabled only after certain amount of data is gathered or that the user provides or jmm lets ponder on thisn one the toggles yes for sure yes, that message in the buttones define
+
+the first time a user clickes theautoamted estimation there would be aprompt asking iliek, do you ganna vie me a number or do we go by the data we ahve?
